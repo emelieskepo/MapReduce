@@ -10,14 +10,17 @@ import (
 	"time"
 )
 
+// Possible states for a task
 type TaskStatus int
 
+// Three task states, iota assigns values starting from 0 
 const (
 	Idle TaskStatus = iota
 	InProgress
 	Completed
 )
 
+// Stores information about a map or reduce task
 type Task struct {
 	ID        int
 	Status    TaskStatus
@@ -25,8 +28,8 @@ type Task struct {
 	Filename  string
 }
 
+// Keeps track of all tasks and their status
 type Coordinator struct {
-	// Your definitions here.
 	mu                 sync.Mutex
 	MapTasks           []Task
 	ReduceTasks        []Task
@@ -35,21 +38,14 @@ type Coordinator struct {
 	allReduceTasksDone bool
 }
 
-// Your code here -- RPC handlers for the worker to call.
-
-// an example RPC handler.
-//
-// the RPC argument and reply types are defined in rpc.go.
-func (c *Coordinator) Example(args *ExampleArgs, reply *ExampleReply) error {
-	reply.Y = args.X + 1
-	return nil
-}
+// Assigns an available task to a worker
 func (c *Coordinator) RequestTask(args *RequestTaskArgs, reply *RequestTaskReply) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
 	c.checkTimeOut()
 
+	// Assign map tasks first
 	if !c.allMapTasksDone {
 		for i := range c.MapTasks {
 			task := &c.MapTasks[i]
@@ -71,10 +67,12 @@ func (c *Coordinator) RequestTask(args *RequestTaskArgs, reply *RequestTaskReply
 		if c.allMapTasksCompleted() {
 			c.allMapTasksDone = true
 		} else {
-			reply.TaskType = WaitTask
+			reply.TaskType = WaitTask // Wait if other workers are still processing tasks
 			return nil
 		}
 	}
+
+	// Assign reduce tasks after all map tasks are done
 	for i := range c.ReduceTasks {
 		task := &c.ReduceTasks[i]
 
@@ -97,12 +95,12 @@ func (c *Coordinator) RequestTask(args *RequestTaskArgs, reply *RequestTaskReply
 		return nil
 	} else {
 		reply.TaskType = WaitTask
-		return nil
 	}
 
 	return nil
 }
 
+// Updates the status when a worker finishes a task
 func (c *Coordinator) ReportTask(args *ReportTaskArgs, reply *ReportTaskReply) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -131,7 +129,7 @@ func (c *Coordinator) ReportTask(args *ReportTaskArgs, reply *ReportTaskReply) e
 	return nil
 }
 
-// start a thread that listens for RPCs from worker.go
+// Start the RPC server so workers can request and report tasks
 func (c *Coordinator) server() {
 	rpc.Register(c)
 	rpc.HandleHTTP()
@@ -145,18 +143,15 @@ func (c *Coordinator) server() {
 	go http.Serve(l, nil)
 }
 
-// main/mrcoordinator.go calls Done() periodically to find out
-// if the entire job has finished.
-func (c *Coordinator) Done() bool { // Är det rimligt med lås här?
+// Returns true when all reduce tasks are completed.
+func (c *Coordinator) Done() bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
 	return c.allReduceTasksDone
 }
 
-// create a Coordinator.
-// main/mrcoordinator.go calls this function.
-// nReduce is the number of reduce tasks to use.
+// Creates a Coordinator and initializes all Map and Reduce tasks
 func MakeCoordinator(files []string, nReduce int) *Coordinator {
 	if nReduce <= 0 {
 		log.Fatal("nReduce must be greater than 0")
@@ -164,6 +159,7 @@ func MakeCoordinator(files []string, nReduce int) *Coordinator {
 
 	c := Coordinator{NReduce: nReduce, allMapTasksDone: false, allReduceTasksDone: false}
 
+	// Create one map task for each input file
 	for i, file := range files {
 		task := Task{
 			ID:       i,
@@ -172,7 +168,8 @@ func MakeCoordinator(files []string, nReduce int) *Coordinator {
 		}
 		c.MapTasks = append(c.MapTasks, task)
 	}
-
+	
+	// Create the reduce task
 	for i := 0; i < nReduce; i++ {
 		task := Task{
 			ID:     i,
@@ -185,6 +182,7 @@ func MakeCoordinator(files []string, nReduce int) *Coordinator {
 	return &c
 }
 
+// Checks whether all map tasks are completed
 func (c *Coordinator) allMapTasksCompleted() bool {
 	for _, task := range c.MapTasks {
 		if task.Status != Completed {
@@ -194,6 +192,7 @@ func (c *Coordinator) allMapTasksCompleted() bool {
 	return true
 }
 
+// Checks whether all reduce tasks are completed
 func (c *Coordinator) allReduceTasksCompleted() bool {
 	for _, task := range c.ReduceTasks {
 		if task.Status != Completed {
@@ -203,6 +202,7 @@ func (c *Coordinator) allReduceTasksCompleted() bool {
 	return true
 }
 
+// Reset tasks that have been running for more than 10s
 func (c *Coordinator) checkTimeOut() {
 	if !c.allMapTasksDone {
 		for i := range c.MapTasks {

@@ -13,7 +13,6 @@ import (
 	"time"
 )
 
-// HÄR SKA VI IMPLEMENTERA KOD!
 
 // Map functions return a slice of KeyValue.
 type KeyValue struct {
@@ -21,8 +20,8 @@ type KeyValue struct {
 	Value string
 }
 
-// use ihash(key) % NReduce to choose the reduce
-// task number for each KeyValue emitted by Map.
+// Use ihash(key) % NReduce to choose the reduce
+// Task number for each KeyValue emitted by Map.
 func ihash(key string) int {
 	h := fnv.New32a()
 	h.Write([]byte(key))
@@ -33,15 +32,15 @@ func ihash(key string) int {
 func Worker(mapf func(string, string) []KeyValue,
 	reducef func(string, []string) string) {
 
-	// Your worker implementation here.
-
 	for {
 		args := RequestTaskArgs{}
 		reply := RequestTaskReply{}
 
 		ok := call("Coordinator.RequestTask", &args, &reply)
 
+		// Avoid busy waiting if something goes wrong with call
 		if !ok {
+			time.Sleep(time.Second)
 			continue
 		}
 
@@ -65,11 +64,9 @@ func Worker(mapf func(string, string) []KeyValue,
 		}
 	}
 
-	// uncomment to send the Example RPC to the coordinator.
-	// CallExample()
-
 }
 
+// Function that executes a map task given to a worker
 func executeMapTask(taskID int, filename string, mapf func(string, string) []KeyValue, nReduce int) error {
 	content, err := readInputFile(filename)
 	if err != nil {
@@ -101,6 +98,7 @@ func executeMapTask(taskID int, filename string, mapf func(string, string) []Key
 	return nil
 }
 
+// Function that executes a reduce task given to a worker
 func executeReduceTask(taskID int, nMap int, reducef func(string, []string) string) error {
 	kva, err := readIntermediateFiles(taskID, nMap)
 	if err != nil {
@@ -127,6 +125,7 @@ func executeReduceTask(taskID int, nMap int, reducef func(string, []string) stri
 	return nil
 }
 
+// Is called by executeMapTask to read an input file
 func readInputFile(filename string) (string, error) {
 	file, err := os.Open(filename)
 	if err != nil {
@@ -142,6 +141,7 @@ func readInputFile(filename string) (string, error) {
 	return string(content), nil
 }
 
+// Is called by executeMapTask to create nReduce partitions of the KeyValue pairs
 func partitionKV(kva []KeyValue, nReduce int) [][]KeyValue {
 	partitions := make([][]KeyValue, nReduce)
 
@@ -152,6 +152,7 @@ func partitionKV(kva []KeyValue, nReduce int) [][]KeyValue {
 	return partitions
 }
 
+// Is called by executeMapTask to create the partition files that reduce tasks need
 func writeIntermediateFile(taskID int, reduceID int, partition []KeyValue) error {
 	intermediateFile := fmt.Sprintf("mr-%v-%v", taskID, reduceID)
 
@@ -178,6 +179,7 @@ func writeIntermediateFile(taskID int, reduceID int, partition []KeyValue) error
 		return err
 	}
 
+	// Renaming makes the writing of the file atomic
 	err = os.Rename(tempName, intermediateFile)
 	if err != nil {
 		os.Remove(tempName)
@@ -186,6 +188,7 @@ func writeIntermediateFile(taskID int, reduceID int, partition []KeyValue) error
 	return nil
 }
 
+// Is called by executeReduce Task to read an intermediate file
 func readIntermediateFiles(reduceID int, nMap int) ([]KeyValue, error) {
 	var kva []KeyValue
 
@@ -225,6 +228,7 @@ func readIntermediateFiles(reduceID int, nMap int) ([]KeyValue, error) {
 	return kva, nil
 }
 
+// Is called by executeReduceTask to create the output
 func writeReduceOutput(taskID int, kva []KeyValue, reducef func(string, []string) string) error {
 	file, err := ioutil.TempFile(".", "mr-out-tmp-*")
 	if err != nil {
@@ -271,7 +275,8 @@ func writeReduceOutput(taskID int, kva []KeyValue, reducef func(string, []string
 	}
 
 	outputFile := fmt.Sprintf("mr-out-%v", taskID)
-
+	
+	// Renaming makes the writing of the file atomic
 	err = os.Rename(tempName, outputFile)
 	if err != nil {
 		os.Remove(tempName)
@@ -281,38 +286,11 @@ func writeReduceOutput(taskID int, kva []KeyValue, reducef func(string, []string
 	return nil
 }
 
-// example function to show how to make an RPC call to the coordinator.
-//
-// the RPC argument and reply types are defined in rpc.go.
-func CallExample() {
 
-	// declare an argument structure.
-	args := ExampleArgs{}
-
-	// fill in the argument(s).
-	args.X = 99
-
-	// declare a reply structure.
-	reply := ExampleReply{}
-
-	// send the RPC request, wait for the reply.
-	// the "Coordinator.Example" tells the
-	// receiving server that we'd like to call
-	// the Example() method of struct Coordinator.
-	ok := call("Coordinator.Example", &args, &reply)
-	if ok {
-		// reply.Y should be 100.
-		fmt.Printf("reply.Y %v\n", reply.Y)
-	} else {
-		fmt.Printf("call failed!\n")
-	}
-}
-
-// send an RPC request to the coordinator, wait for the response.
-// usually returns true.
-// returns false if something goes wrong.
+// SSend an RPC request to the coordinator, wait for the response.
+// Usually returns true.
+// Returns false if something goes wrong.
 func call(rpcname string, args interface{}, reply interface{}) bool {
-	// c, err := rpc.DialHTTP("tcp", "127.0.0.1"+":1234")
 	sockname := coordinatorSock()
 	c, err := rpc.DialHTTP("unix", sockname)
 	if err != nil {
