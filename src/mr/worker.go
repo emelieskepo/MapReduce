@@ -45,11 +45,13 @@ func Worker(mapf func(string, string) []KeyValue,
 
 		switch reply.TaskType {
 		case MapTask:
+			log.Printf("[worker %d] map task %d (%s)", os.Getpid(), reply.TaskID, reply.Filename) // NEW LINE: Log info
 			err := executeMapTask(reply.TaskID, reply.Filename, mapf, reply.NReduce)
 			if err != nil {
 				log.Println("Map task failed:", err)
 			}
 		case ReduceTask:
+			log.Printf("[worker %d] reduce task %d", os.Getpid(), reply.TaskID)		// NEW LINE: Log info
 			err := executeReduceTask(reply.TaskID, reply.NMap, reducef)
 			if err != nil {
 				log.Println("Reduce task failed:", err)

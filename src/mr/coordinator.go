@@ -60,6 +60,7 @@ func (c *Coordinator) RequestTask(args *RequestTaskArgs, reply *RequestTaskReply
 				reply.NReduce = c.NReduce
 				reply.NMap = len(c.MapTasks)
 
+				log.Printf("[coordinator] map task %d assigned", task.ID) //NEW LINE: Log info
 				return nil
 			}
 		}
@@ -85,6 +86,7 @@ func (c *Coordinator) RequestTask(args *RequestTaskArgs, reply *RequestTaskReply
 			reply.NReduce = c.NReduce
 			reply.NMap = len(c.MapTasks)
 
+			log.Printf("[coordinator] reduce task %d assigned", task.ID) //NEW LINE: Log info
 			return nil
 		}
 	}
@@ -109,6 +111,7 @@ func (c *Coordinator) ReportTask(args *ReportTaskArgs, reply *ReportTaskReply) e
 		for i := range c.MapTasks {
 			if c.MapTasks[i].ID == args.TaskID && c.MapTasks[i].Status == InProgress {
 				c.MapTasks[i].Status = Completed
+				log.Printf("[coordinator] map task %d complete", args.TaskID)	//NEW LINE: Log info
 				break
 			}
 		}
@@ -119,6 +122,7 @@ func (c *Coordinator) ReportTask(args *ReportTaskArgs, reply *ReportTaskReply) e
 		for i := range c.ReduceTasks {
 			if c.ReduceTasks[i].ID == args.TaskID && c.ReduceTasks[i].Status == InProgress {
 				c.ReduceTasks[i].Status = Completed
+				log.Printf("[coordinator] reduce task %d complete", args.TaskID)	//NEW LINE: Log info
 				break
 			}
 		}
@@ -209,12 +213,14 @@ func (c *Coordinator) checkTimeOut() {
 			task := &c.MapTasks[i]
 			if task.Status == InProgress && time.Since(task.StartTime) > 10*time.Second {
 				task.Status = Idle
+				log.Printf("[coordinator] task %d timeout -> Idle, reassigned again", task.ID)		// NEW LINE: Log info
 			}
 		}
 	} else if !c.allReduceTasksDone {
 		for i := range c.ReduceTasks {
 			task := &c.ReduceTasks[i]
 			if task.Status == InProgress && time.Since(task.StartTime) > 10*time.Second {
+				log.Printf("[coordinator] task %d timeout -> Idle, reassigned again", task.ID)		// NEW LINE: Log info
 				task.Status = Idle
 			}
 		}

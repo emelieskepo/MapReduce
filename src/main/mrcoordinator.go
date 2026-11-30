@@ -20,6 +20,8 @@ func main() {
 		os.Exit(1)
 	}
 
+	fmt.Printf("Coordinator PID: %d\n", os.Getpid())
+
 	m := mr.MakeCoordinator(os.Args[1:], 10)
 	for m.Done() == false {
 		time.Sleep(time.Second)
