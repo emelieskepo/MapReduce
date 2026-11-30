@@ -13,7 +13,6 @@ import (
 	"time"
 )
 
-
 // Map functions return a slice of KeyValue.
 type KeyValue struct {
 	Key   string
@@ -275,7 +274,7 @@ func writeReduceOutput(taskID int, kva []KeyValue, reducef func(string, []string
 	}
 
 	outputFile := fmt.Sprintf("mr-out-%v", taskID)
-	
+
 	// Renaming makes the writing of the file atomic
 	err = os.Rename(tempName, outputFile)
 	if err != nil {
@@ -286,8 +285,7 @@ func writeReduceOutput(taskID int, kva []KeyValue, reducef func(string, []string
 	return nil
 }
 
-
-// SSend an RPC request to the coordinator, wait for the response.
+// Send an RPC request to the coordinator, wait for the response.
 // Usually returns true.
 // Returns false if something goes wrong.
 func call(rpcname string, args interface{}, reply interface{}) bool {
